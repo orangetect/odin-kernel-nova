@@ -128,6 +128,10 @@ jobs:
             fail=1
           fi
           [ "$fail" -eq 0 ] || exit 1
+          # ak3-ksud.sh is appended to anykernel.sh at packaging time; a
+          # syntax error there (garbled comments once swallowed whole
+          # lines) only surfaces on the phone. Fail here instead.
+          sh -n ci/scripts/ak3-ksud.sh
           echo "source markers: PASS"
 
       - name: Scheduler patches
@@ -392,6 +396,10 @@ jobs:
           sed -i "s/^IS_SLOT_DEVICE=.*/IS_SLOT_DEVICE=1;/" anykernel.sh
           sed -i '/^backup_file /d;/^replace_string /d;/^insert_line /d;/^append_file /d;/^patch_fstab /d' anykernel.sh
           chmod +x anykernel.sh
+          # Final gate: the exact script that will run in recovery must
+          # parse under sh, ak3-ksud.sh tail included.
+          sh -n anykernel.sh
+          echo "anykernel.sh syntax: PASS"
 
           NAME="odin-Nova-${MODE}-$(date +%Y%m%d)-run${GITHUB_RUN_NUMBER}"
           zip -r9 "../${NAME}.zip" . -x '*.git*' > /dev/null
