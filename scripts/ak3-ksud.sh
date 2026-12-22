@@ -1,8 +1,8 @@
 # AnyKernel3 附加脚本：刷完内核后预置 ksud
 # 作者：cvbyisme    共创：LuNanzhi
-# 目录结构参�?LuNanzhi 的成功设备：
+# 目录结构参照 LuNanzhi 的成功设备：
 #   /data/adb/ksud          实体文件
-#   /data/adb/ksu/bin/ksud  软链�?-> /data/adb/ksud
+#   /data/adb/ksu/bin/ksud  软链接 -> /data/adb/ksud
 
 ksud_install() {
   ui_print " ";
@@ -10,7 +10,8 @@ ksud_install() {
   KS="$AKHOME/ksud";
   if [ ! -f "$KS" ]; then
     # 包内不带 ksud：清掉设备上的旧版本，避免管理器（新版）与旧 ksud 版本
-    # 不匹配后反复重试。删掉后由管理器首次启动时释放匹配版本�?    ui_print " ";
+    # 不匹配后反复重试。删掉后由管理器首次启动时释放匹配版本。
+    ui_print " ";
     ui_print "- No ksud in package: remove stale one on device";
     REMOVED=0;
     if mount 2>/dev/null | grep -qE " on /data type "; then
@@ -44,7 +45,8 @@ ksud_install() {
     chmod 755 /data/adb/ksud 2>/dev/null;
     chmod 700 /data/adb/ksu /data/adb/ksu/bin 2>/dev/null;
     ln -sf /data/adb/ksud /data/adb/ksu/bin/ksud 2>/dev/null;
-    # TWRP �?busybox 常缺 chcon，缺了也无所谓：ksud 运行时会重设上下�?    if command -v chcon >/dev/null 2>&1; then
+    # TWRP 的 busybox 常缺 chcon，缺了也无所谓：ksud 运行时会重设上下文。
+    if command -v chcon >/dev/null 2>&1; then
       chcon u:object_r:adb_data_file:s0 /data/adb/ksud 2>/dev/null;
       chcon u:object_r:adb_data_file:s0 /data/adb/ksu/bin/ksud 2>/dev/null;
     fi
@@ -59,7 +61,8 @@ ksud_install() {
     ui_print "! /data/adb not writable";
   fi
 
-  # 总是再往 sdcard 放一份，兼作备份与兜底安�?  SD="";
+  # 总是再往 sdcard 放一份，兼作备份与兜底安装。
+  SD="";
   for d in /data/media/0 /sdcard /external_sd /storage/emulated/0; do
     if [ -d "$d/Download" ]; then
       SD="$d";
