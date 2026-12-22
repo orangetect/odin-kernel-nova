@@ -3,10 +3,14 @@ name: Build odin kernel with SukiSU-Nova (5.4 + SUSFS)
 on:
   workflow_dispatch:
     inputs:
-      nova_ref:
-        description: 'SukiSU-Nova git ref (tag or branch)'
+      sukisu_repo:
+        description: 'SukiSU git repo URL (shirkneko Forgejo; formerly GitHub SukiSU-Nova)'
         required: false
-        default: 'v3.0.0'
+        default: 'https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git'
+      nova_ref:
+        description: 'SukiSU git ref (tag or branch)'
+        required: false
+        default: 'v3.0.1'
       kernel_repo:
         description: 'kernel source repo (owner/name)'
         required: false
@@ -16,16 +20,16 @@ on:
         required: false
         default: 'resukisu'
       ksu_version:
-        description: 'KSU version reported to manager/ksud (must match v3.0.0 = 30000)'
+        description: 'KSU version override (empty = auto from Kbuild BASE+commits+OFFSET; v3.0.1 = 35203)'
         required: false
-        default: '30000'
+        default: ''
       embed_ksud:
-        description: 'Embed a Nova ksud binary into AnyKernel3 (requires ksud_url)'
+        description: 'Embed ksud into AnyKernel3 (tag builds: from the SukiSU release asset)'
         required: false
         default: false
         type: boolean
       ksud_url:
-        description: 'Direct URL to a Nova aarch64 ksud binary (Actions artifact or mirror)'
+        description: 'Direct URL to an aarch64 ksud binary (empty + embed_ksud + tag ref = release asset)'
         required: false
         default: ''
       ksu_mode:
@@ -53,18 +57,20 @@ jobs:
             "https://github.com/${{ inputs.kernel_repo || 'Inkypen79/kernel_xiaomi_odin' }}.git" kernel
           echo "kernel HEAD: $(git -C kernel rev-parse --short HEAD)"
 
-      - name: Clone SukiSU-Nova into KernelSU/
+      - name: Clone SukiSU into KernelSU/
         run: |
           rm -rf kernel/KernelSU
-          git clone --depth 1 --branch "${{ inputs.nova_ref || 'v3.0.0' }}" \
-            https://github.com/SukiSU-Nova/SukiSU-Nova.git kernel/KernelSU
-          # KSU_VERSION is 30000 + commit-count - 4001; a shallow clone would
-          # report 26000 (1 commit) and the manager would reject the kernel.
-          # Unshallow also makes the tag/main version calculation deterministic.
+          git clone --depth 1 --branch "${{ inputs.nova_ref || 'v3.0.1' }}" \
+            "${{ inputs.sukisu_repo || 'https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git' }}" kernel/KernelSU
+          # KSU_VERSION derives from the commit count (v3.0.1: 30000 + 4207
+          # + 996 = 35203); a shallow clone would report a wrong version and
+          # the manager would reject the kernel. Unshallow also makes the
+          # tag/main version calculation deterministic.
           git -C kernel/KernelSU fetch --unshallow --tags 2>/dev/null || true
-          echo "SukiSU-Nova commits: $(git -C kernel/KernelSU rev-list --count HEAD)"
-          echo "SukiSU-Nova HEAD: $(git -C kernel/KernelSU rev-parse --short HEAD)"
-          echo "SukiSU-Nova tag : $(git -C kernel/KernelSU describe --tags --always 2>/dev/null || echo unknown)"
+          echo "SukiSU source : ${{ inputs.sukisu_repo || 'https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git' }}"
+          echo "SukiSU commits: $(git -C kernel/KernelSU rev-list --count HEAD)"
+          echo "SukiSU HEAD: $(git -C kernel/KernelSU rev-parse --short HEAD)"
+          echo "SukiSU tag : $(git -C kernel/KernelSU describe --tags --always 2>/dev/null || echo unknown)"
 
       - name: Integrate SukiSU-Nova on odin 5.4
         run: |
@@ -220,23 +226,43 @@ jobs:
           fi
           echo "=== fast gate: PASS (mode=$MODE) ==="
 
-      - name: Resolve SukiSU-Nova version
+      - name: Resolve SukiSU version
         id: nova_version
         env:
-          SUKISU_REF: ${{ inputs.nova_ref || 'v3.0.0' }}
-          KSU_VERSION_INPUT: ${{ inputs.ksu_version || '30000' }}
+          SUKISU_REF: ${{ inputs.nova_ref || 'v3.0.1' }}
+          KSU_VERSION_INPUT: ${{ inputs.ksu_version }}
         run: |
           if [ "$SUKISU_REF" = "main" ]; then
-            count=$(git -C kernel/KernelSU rev-list --count HEAD)
-            value=$((30000 + count - 4001))
             full="main-$(git -C kernel/KernelSU rev-parse --short HEAD)"
           else
-            value="$KSU_VERSION_INPUT"
             full="$SUKISU_REF"
+          fi
+          if [ -n "$KSU_VERSION_INPUT" ]; then
+            value="$KSU_VERSION_INPUT"
+          else
+            # Derive exactly like kernel/Kbuild and the manager versionCode:
+            # VERSION_BASE + commit-count +/- VERSION_OFFSET (the sign
+            # differs between the old GitHub Nova tree and shirkneko's).
+            # Count HEAD, not main, so tag builds are deterministic and
+            # match the release manager (v3.0.1: 30000 + 4207 + 996).
+            kbuild=kernel/KernelSU/kernel/Kbuild
+            base=$(sed -n 's/^VERSION_BASE[[:space:]]*:=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$kbuild" | head -1)
+            offset=$(sed -n 's/^VERSION_OFFSET[[:space:]]*:=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$kbuild" | head -1)
+            count=$(git -C kernel/KernelSU rev-list --count HEAD)
+            if [ -z "$base" ] || [ -z "$offset" ]; then
+              echo "::error::cannot parse VERSION_BASE/VERSION_OFFSET from $kbuild"
+              exit 1
+            fi
+            if grep -q 'VERSION_BASE) + $(LOCAL_COUNT) - $(VERSION_OFFSET)' "$kbuild"; then
+              value=$((base + count - offset))
+            else
+              value=$((base + count + offset))
+            fi
+            echo "derived: base=$base count=$count offset=$offset"
           fi
           echo "value=$value" >> "$GITHUB_OUTPUT"
           echo "full=$full" >> "$GITHUB_OUTPUT"
-          echo "SukiSU-Nova version: $value ($full)"
+          echo "SukiSU version: $value ($full)"
 
       - name: Build kernel
         run: |
@@ -279,8 +305,9 @@ jobs:
           ./scripts/config --file out/.config "${CFG[@]}"
           make -j"$(nproc)" O=out olddefconfig
 
-          # SukiSU-Nova Kbuild has VERSION_BASE=30000 / OFFSET=4001; the release
-          # tag is pinned to 30000, main is derived from its full commit count.
+          # Pass the resolved version explicitly: Kbuild would otherwise
+          # count the upstream main branch (via its release API), which
+          # drifts after the tag and mismatches the release manager.
           make -j"$(nproc)" O=out LOCALVERSION="-$NEKO_VER" \
             KSU_VERSION="$KSU_VERSION" KSU_VERSION_FULL="$KSU_VERSION_FULL" \
             Image Image.gz
@@ -320,11 +347,16 @@ jobs:
           mkdir -p patch
           cp ../kernel/out/arch/arm64/boot/Image .
 
-          if [ "${{ inputs.embed_ksud }}" = "true" ] && [ -n "${{ inputs.ksud_url }}" ] && [ "$MODE" != "no_ksu" ]; then
-            # Nova has no GitHub Release APK/ksud asset.  Point ksud_url at the
-            # aarch64 ksud Actions artifact (or a mirror); otherwise the
-            # manager installs /data/adb/ksud on first launch.
-            curl -fL --retry 3 --connect-timeout 20 -o ./ksud "${{ inputs.ksud_url }}"
+          KSUD_URL="${{ inputs.ksud_url }}"
+          if [ -z "$KSUD_URL" ] && [ "${{ inputs.nova_ref || 'v3.0.1' }}" != "main" ]; then
+            # shirkneko's Forgejo releases ship ksud-aarch64-linux-android
+            # next to the manager APK; use the asset matching the tag.
+            KSUD_URL="https://git.nya.shirkneko.top:20003/shirkneko/SukiSU/releases/download/${{ inputs.nova_ref || 'v3.0.1' }}/ksud-aarch64-linux-android"
+          fi
+          if [ "${{ inputs.embed_ksud }}" = "true" ] && [ -n "$KSUD_URL" ] && [ "$MODE" != "no_ksu" ]; then
+            # Without an embedded ksud the manager installs /data/adb/ksud
+            # on first launch.
+            curl -fL --retry 3 --connect-timeout 20 -o ./ksud "$KSUD_URL"
             chmod 755 ./ksud
             echo "ksud embedded: $(stat -c %s ./ksud) bytes"
             KSUD_EMBED=true
@@ -342,7 +374,7 @@ jobs:
           ui_print "  odin (Xiaomi MIX 4) SukiSU-Nova kernel";
           ui_print "  kernel : 5.4.302-$NEKO_VER";
           ui_print "  build  : $BUILD_STAMP UTC";
-          ui_print "  root   : SukiSU-Nova ${{ inputs.nova_ref || 'v3.0.0' }} (KSU $KSU_VERSION)";
+          ui_print "  root   : SukiSU-Nova ${{ inputs.nova_ref || 'v3.0.1' }} (KSU $KSU_VERSION)";
           ui_print "  susfs  : v2.1.0 (basic; newest manager toggles may be unsupported)";
           ui_print "  ksud   : $KSUD_EMBED";
           ui_print "  source : kernel_xiaomi_odin @ resukisu";
@@ -373,13 +405,14 @@ jobs:
           tag_name: odin-nova-test-${{ github.run_number }}
           name: odin SukiSU-Nova test build
           body: |
-            odin (Xiaomi MIX 4) SukiSU-Nova v3.0.0 - TEST BUILD
+            odin (Xiaomi MIX 4) SukiSU-Nova ${{ inputs.nova_ref || 'v3.0.1' }} - TEST BUILD
 
             NOT VERIFIED ON DEVICE. Flash at your own risk.
 
             - Kernel 5.4.302-${{ env.NEKO_VER }}, ZyC clang 14.0.6
             - Kernel source: Inkypen79/kernel_xiaomi_odin @ resukisu
-            - SukiSU-Nova: ${{ inputs.nova_ref || 'v3.0.0' }}, KSU version ${{ env.KSU_VERSION }}
+            - SukiSU source: ${{ inputs.sukisu_repo || 'https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git' }}
+            - SukiSU-Nova: ${{ inputs.nova_ref || 'v3.0.1' }}, KSU version ${{ env.KSU_VERSION }}
             - Mode: ${{ inputs.ksu_mode || 'full' }} (diagnostic modes: no_susfs / no_ksu / no_policy)
             - SUSFS: odin in-tree v2.1.0 (basic; SET_PRIORITY_UID_FILTER unavailable)
             - 5.4 shims: SELinux policy, sepolicy dup, selinux_hide, block-PMD
@@ -387,7 +420,7 @@ jobs:
             - ksud embedded: ${{ env.KSUD_EMBED || 'false' }}
 
             Install: flash in TWRP or a kernel flasher app.
-            Manager: SukiSU-Nova v3.0.0 (com.sukisu.nova).
+            Manager: SukiSU-Nova ${{ inputs.nova_ref || 'v3.0.1' }} (com.sukisu.nova) from https://git.nya.shirkneko.top:20003/shirkneko/SukiSU/releases
             Rollback: keep a stock boot.img backup.
           files: ${{ github.workspace }}/${{ env.AK3_NAME }}.zip
           prerelease: true
