@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-nova-setup.py - make SukiSU-Nova v3.0.0 build on the odin 5.4 vendor tree.
+nova-setup.py - make SukiSU-Nova v3.0.1 (shirkneko/SukiSU) build on odin 5.4.
 
 The kernel is a Xiaomi SM8350 5.4 tree (kernel_xiaomi_odin, resukisu branch).
 SukiSU-Nova's main branch is written mostly against 6.x ABI.  This script applies the
