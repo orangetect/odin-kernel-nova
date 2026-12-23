@@ -9,8 +9,23 @@ ksud_install() {
   ui_print "- Installer by cvbyisme & LuNanzhi";
   KS="$AKHOME/ksud";
   if [ ! -f "$KS" ]; then
-    # 包内不带 ksud：清掉设备上的旧版本，避免管理器（新版）与旧 ksud 版本
-    # 不匹配后反复重试。删掉后由管理器首次启动时释放匹配版本。
+    # 包内不带 ksud。分两种刷机环境：
+    # - 开机状态下用管理器刷：/data/adb/ksud 正是当前 root 的命根子，
+    #   重启前删掉会当场断 root（管理器后续清理命令全部 Permission
+    #   denied，还会误报刷写失败）。必须保留，重启后由管理器释放
+    #   与新内核匹配的版本。
+    # - recovery 里刷：没有正在运行的 root，清掉旧版本，避免管理器
+    #   （新版）与旧 ksud 版本不匹配后反复重试；删掉后由管理器首次
+    #   启动时释放匹配版本。
+    if [ "$BOOTMODE" = "true" ] || [ "$BOOTMODE" = "1" ] || \
+       [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ]; then
+      ui_print " ";
+      ui_print "- No ksud in package: keeping existing /data/adb/ksud";
+      ui_print "  - root stays alive until reboot";
+      ui_print "  - reboot soon, then open the manager to install the matching ksud";
+      ui_print " ";
+      return 0;
+    fi
     ui_print " ";
     ui_print "- No ksud in package: remove stale one on device";
     REMOVED=0;
