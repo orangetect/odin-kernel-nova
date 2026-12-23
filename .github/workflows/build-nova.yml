@@ -10,7 +10,7 @@ on:
       nova_ref:
         description: 'SukiSU git ref (tag or branch)'
         required: false
-        default: 'v3.0.1'
+        default: 'main'
       kernel_repo:
         description: 'kernel source repo (owner/name)'
         required: false
@@ -60,7 +60,7 @@ jobs:
       - name: Clone SukiSU into KernelSU/
         run: |
           rm -rf kernel/KernelSU
-          git clone --depth 1 --branch "${{ inputs.nova_ref || 'v3.0.1' }}" \
+          git clone --depth 1 --branch "${{ inputs.nova_ref || 'main' }}" \
             "${{ inputs.sukisu_repo || 'https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git' }}" kernel/KernelSU
           # KSU_VERSION derives from the commit count (v3.0.1: 30000 + 4207
           # + 996 = 35203); a shallow clone would report a wrong version and
@@ -233,7 +233,7 @@ jobs:
       - name: Resolve SukiSU version
         id: nova_version
         env:
-          SUKISU_REF: ${{ inputs.nova_ref || 'v3.0.1' }}
+          SUKISU_REF: ${{ inputs.nova_ref || 'main' }}
           KSU_VERSION_INPUT: ${{ inputs.ksu_version }}
         run: |
           if [ "$SUKISU_REF" = "main" ]; then
@@ -352,10 +352,10 @@ jobs:
           cp ../kernel/out/arch/arm64/boot/Image .
 
           KSUD_URL="${{ inputs.ksud_url }}"
-          if [ -z "$KSUD_URL" ] && [ "${{ inputs.nova_ref || 'v3.0.1' }}" != "main" ]; then
+          if [ -z "$KSUD_URL" ] && [ "${{ inputs.nova_ref || 'main' }}" != "main" ]; then
             # shirkneko's Forgejo releases ship ksud-aarch64-linux-android
             # next to the manager APK; use the asset matching the tag.
-            KSUD_URL="https://git.nya.shirkneko.top:20003/shirkneko/SukiSU/releases/download/${{ inputs.nova_ref || 'v3.0.1' }}/ksud-aarch64-linux-android"
+            KSUD_URL="https://git.nya.shirkneko.top:20003/shirkneko/SukiSU/releases/download/${{ inputs.nova_ref || 'main' }}/ksud-aarch64-linux-android"
           fi
           if [ "${{ inputs.embed_ksud }}" = "true" ] && [ -n "$KSUD_URL" ] && [ "$MODE" != "no_ksu" ]; then
             # Without an embedded ksud the manager installs /data/adb/ksud
@@ -378,7 +378,7 @@ jobs:
           ui_print "  odin (Xiaomi MIX 4) SukiSU-Nova kernel";
           ui_print "  kernel : 5.4.302-$NEKO_VER";
           ui_print "  build  : $BUILD_STAMP UTC";
-          ui_print "  root   : SukiSU-Nova ${{ inputs.nova_ref || 'v3.0.1' }} (KSU $KSU_VERSION)";
+          ui_print "  root   : SukiSU-Nova ${{ inputs.nova_ref || 'main' }} (KSU $KSU_VERSION)";
           ui_print "  susfs  : v2.1.0 (basic; newest manager toggles may be unsupported)";
           ui_print "  ksud   : $KSUD_EMBED";
           ui_print "  source : kernel_xiaomi_odin @ resukisu";
@@ -413,14 +413,14 @@ jobs:
           tag_name: odin-nova-test-${{ github.run_number }}
           name: odin SukiSU-Nova test build
           body: |
-            odin (Xiaomi MIX 4) SukiSU-Nova ${{ inputs.nova_ref || 'v3.0.1' }} - TEST BUILD
+            odin (Xiaomi MIX 4) SukiSU-Nova ${{ inputs.nova_ref || 'main' }} - TEST BUILD
 
             NOT VERIFIED ON DEVICE. Flash at your own risk.
 
             - Kernel 5.4.302-${{ env.NEKO_VER }}, ZyC clang 14.0.6
             - Kernel source: Inkypen79/kernel_xiaomi_odin @ resukisu
             - SukiSU source: ${{ inputs.sukisu_repo || 'https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git' }}
-            - SukiSU-Nova: ${{ inputs.nova_ref || 'v3.0.1' }}, KSU version ${{ env.KSU_VERSION }}
+            - SukiSU-Nova: ${{ inputs.nova_ref || 'main' }}, KSU version ${{ env.KSU_VERSION }}
             - Mode: ${{ inputs.ksu_mode || 'full' }} (diagnostic modes: no_susfs / no_ksu / no_policy)
             - SUSFS: odin in-tree v2.1.0 (basic; SET_PRIORITY_UID_FILTER unavailable)
             - 5.4 shims: SELinux policy, sepolicy dup, selinux_hide, block-PMD
@@ -428,7 +428,7 @@ jobs:
             - ksud embedded: ${{ env.KSUD_EMBED || 'false' }}
 
             Install: flash in TWRP or a kernel flasher app.
-            Manager: SukiSU-Nova ${{ inputs.nova_ref || 'v3.0.1' }} (com.sukisu.nova) from https://git.nya.shirkneko.top:20003/shirkneko/SukiSU/releases
+            Manager: SukiSU-Nova ${{ inputs.nova_ref || 'main' }} (com.sukisu.nova) from https://git.nya.shirkneko.top:20003/shirkneko/SukiSU/releases
             Rollback: keep a stock boot.img backup.
           files: ${{ github.workspace }}/${{ env.AK3_NAME }}.zip
           prerelease: true
