@@ -1,15 +1,17 @@
 # odin-kernel-nova
 
 Xiaomi MIX 4 (`odin`) Linux 5.4 kernel with
-[SukiSU-Nova](https://git.nya.shirkneko.top:20003/shirkneko/SukiSU) v3.0.1
-(shirkneko's Forgejo repo; formerly GitHub `SukiSU-Nova/SukiSU-Nova`).
+[SukiSU-Nova](https://git.nya.shirkneko.top:20003/shirkneko/SukiSU), tracking
+`main` by default (shirkneko's Forgejo repo; formerly GitHub
+`SukiSU-Nova/SukiSU-Nova`).
 
 Kernel base: `Inkypen79/kernel_xiaomi_odin`, branch `resukisu` (ships SUSFS
 v2.1.0 and KSU hooks). Device config reference:
 `Inkypen79/device_xiaomi_odin`.
 
 > [!WARNING]
-> Not device-verified. SukiSU-Nova only "recognizes" 5.4 and still needs
+> Boot-verified on a MIX 4 (v3.0.1 / KSU 35203 build). SukiSU-Nova only
+> "recognizes" 5.4 and still needs
 > per-tree adaptation. This repo ports the 5.4 compatibility layer already
 > validated on SukiSU-Ultra, plus Nova's new
 > `security_context_to_sid_live()` gap. Back up `boot` before flashing and
@@ -19,9 +21,10 @@ v2.1.0 and KSU hooks). Device config reference:
 
 - Device: Xiaomi MIX 4, codename `odin`, SM8350, A/B, boot header v3.
 - Kernel: Linux 5.4.302, `odin_defconfig`.
-- Root: SukiSU-Nova `v3.0.1`, KSU version `35203`
-  (`30000 + commit_count + 996`; v3.0.1 has 4207 commits, matching the
-  release manager's versionCode).
+- Root: SukiSU-Nova `main` by default; KSU version auto-derives as
+  `30000 + commit_count + 996` (v3.0.1 tag = 35203), matching a manager/ksud
+  built from the same ref. Build with the ref your manager came from
+  (`main` for main-line managers, a tag for release managers) to stay aligned.
 - Hiding: in-tree SUSFS v2.1.0 (basic features; some newer Nova manager
   toggles may report unsupported).
 - Packaging: AnyKernel3, boot-only, device name `odin`.
@@ -63,7 +66,7 @@ Inputs:
 
 - `sukisu_repo=https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git`
   (default; point it elsewhere to build from a mirror/fork).
-- `nova_ref=v3.0.1` (or `main`).
+- `nova_ref=main` (default; or a tag such as `v3.0.1`).
 - `kernel_ref=resukisu`.
 - `ksu_version=` (empty = auto-derive from the cloned Kbuild
   `VERSION_BASE + commit_count + VERSION_OFFSET`; set it only to override).
@@ -88,7 +91,8 @@ Artifacts: `odin-Nova-<mode>-<date>-run<N>.zip`, plus Actions artifact
 > https://git.nya.shirkneko.top:20003/shirkneko/SukiSU/releases/tag/v3.0.1
 > Do not install the old `com.sukisu.ultra` manager.
 
-4. Open the manager, confirm kernel version `35203`, then confirm
+4. Open the manager, confirm the kernel version matches the manager/ksud
+   version, then confirm
    `/data/adb/ksud` exists after first launch.
 
 ## Boot-failure bisect
